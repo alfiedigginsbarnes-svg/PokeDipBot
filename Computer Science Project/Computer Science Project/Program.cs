@@ -30,4 +30,6 @@ host.AddModules(typeof(OrderCommand).Assembly);
 host.AddModules(typeof(FranceCommands).Assembly);
 host.AddModules(typeof(ViewOrdersCommand).Assembly);
 host.AddModules(typeof(GMOrdersCommands).Assembly);
+host.AddModules(typeof(GMModificationCommands).Assembly);
+host.AddModules(typeof(GameInfoCommands).Assembly);
 await host.RunAsync();

@@ -54,11 +54,6 @@ namespace Computer_Science_Project
             var column = await supabase.From<Tables.Units>().Where(x => x.CLocation == UnitLocation && x.Player == PlayerRole).Get();
             return column.Models.Any();
         }
-        // OtherRoleAuth: Checks if a user has a specific role for other roles that are not related to unit locations. (Player role, and GM roles)
-        public async Task<bool> OtherRoleAuth(GuildUser user, RestGuild guild, string Role)
-        {
-            return HasRole(user, guild, Role);
-        }
         // ChaosCheck: Checks if the Chaos is currently open in the game.
         public async Task<bool> ChaosCheck()
         {
@@ -478,6 +473,7 @@ namespace Computer_Science_Project
                 return "ERROR - You are unable to use this command.";
             }
         }
+        // RemoveUnits: Removes units from the Units table in the database.
         public async Task<string> RemoveUnits(string Units, GuildUser user, RestGuild guild)
         {
             await Setup();
@@ -495,6 +491,7 @@ namespace Computer_Science_Project
                 return "ERROR - You are unable to use this command.";
             }
         }
+        // ModifyUnits: Modifies the location of units in the Units table in the database.
         public async Task<string> ModifyUnits(string Units, GuildUser user, RestGuild guild)
         {
             await Setup();
@@ -514,6 +511,117 @@ namespace Computer_Science_Project
             {
                 return "ERROR - You are unable to use this command.";
             }
+        }
+    }
+    internal class InfoOutput() : Supabase_Connection
+    {
+        public async Task<string> ProvinceInfo(GuildUser user, RestGuild guild, string Province)
+        {
+            await Setup();
+            if (HasRole(user, guild, "Player"))
+            {
+                try
+                {
+                    var column = await supabase.From<Tables.Provinces>().Where(p => p.Province == Province).Get();
+                    Tables.Provinces ProvinceInfo = column.Models.FirstOrDefault();
+                    var column2 = await supabase.From<Tables.Units>().Where(u => u.CLocation == Province).Get();
+                    Tables.Units Unit = column2.Models.FirstOrDefault();
+                    var column3 = await supabase.From<Tables.ProvincesBorders>().Where(pb => pb.Province1 == Province || pb.Province2 == Province).Get();
+                    Tables.ProvincesBorders[] Borders = column3.Models.ToArray();
+                    string Borderlist = "";
+                    foreach (var border in Borders)
+                    {
+                        if (border.Province1 == Province)
+                        {
+                            Borderlist += border.Province2 + (border.RedBorder != false ? "(shiny)" : "(normal)") + ",\n";
+                        }
+                        else
+                        {
+                            Borderlist += border.Province1 + (border.RedBorder != false ? "(shiny)" : "(normal)") + ",\n";
+                        }
+                    }
+                    string Output = "# Info for Province " + ProvinceInfo.Province + "\n**Owner:** " + ProvinceInfo.Owner + "\n**Type:** " + ProvinceInfo.Type + "\n**Shiny Only:** " + ProvinceInfo.ShinyOnly;
+                    Output += "\n**Unit In Province:** " + (Unit != null ? Unit.Player + " unit" : "None");
+                    Output += "\n**Bordered with:** " + (Borderlist != "" ? Borderlist.TrimEnd(',', ' ') : "None");
+                    return Output;
+                }
+                catch
+                {
+                    return "ERROR: Could not retrieve province information.";
+                }
+            }
+            else
+            {
+                return "ERROR: You do not have the permissions to run this command.";
+            }
+        }
+        public async Task<string> PlayerInfo(GuildUser user, RestGuild guild)
+        {
+            await Setup();
+            if (HasRole(user, guild, "Player"))
+            {
+                try
+                {
+                    string Player = await PlayerRoleFinder(user, guild);
+                    var column = await supabase.From<Tables.Players>().Where(p => p.Id == Player).Get();
+                    Tables.Players PlayerInfo = column.Models.FirstOrDefault();
+                    string Differential = await CalculateDifferential(PlayerInfo.Score, PlayerInfo.Units);
+                    string Output = "# Info for Player " + PlayerInfo.Id + "\n**Current Score:** " + PlayerInfo.Score + "\n**Current Units:** " + PlayerInfo.Units + "(" + Differential + ")";
+                    return Output;
+                }
+                catch
+                {
+                    return "ERROR: Could not retrieve player information.";
+                }
+            }
+            else
+            {
+                return "ERROR: You do not have the permissions to run this command.";
+            }
+        }
+        public async Task<string> Leaderboard(GuildUser user, RestGuild guild)
+        {
+            await Setup();
+            if (HasRole(user, guild, "Player"))
+            {
+                try
+                {
+                    var column = await supabase.From<Tables.Players>().Order(x => x.Score, Ordering.Descending).Get();
+                    Tables.Players[] PlayerInfo = column.Models.ToArray();
+                    int CenterDiff = 0;
+                    string Differential = "";
+                    string Output = "# Leaderboard:\n";
+                    foreach (var player in PlayerInfo)
+                    {
+                        Differential = await CalculateDifferential(player.Score, player.Units);
+                        Output += "**" + player.Id + "**: " + player.Score + " centres (" + Differential + ")\n";
+                    }
+                    return Output;
+                }
+                catch
+                {
+                    return "ERROR: Could not retrieve player information.";
+                }
+            }
+            else
+            {
+                return "ERROR: You do not have the permissions to run this command.";
+            }
+        }
+        public async Task<string> CalculateDifferential(int score, int Units)
+        {
+            int CenterDiff = score - Units;
+            string Differential;
+            if (CenterDiff > 0)
+            {
+                Differential = "+" + CenterDiff.ToString();
+            }
+            else
+            {
+                Differential = CenterDiff.ToString();
+            }
+            Differential = CenterDiff.ToString();
+            return Differential;
         }
     }
 }
